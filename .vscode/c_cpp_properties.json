@@ -1,0 +1,20 @@
+{
+    "configurations": [
+        {
+            "name": "Linux",
+            "includePath": [
+                "${workspaceFolder}/**",
+                "/tools/Xilinx/Vitis_HLS/2023.2/include/**",
+                "/tools/Xilinx/Vitis/2023.2/include/**",
+                "/tools/Xilinx/Vivado/2023.2/include/**",
+                "~/Vitis_Libraries/security/**"
+            ],
+            "defines": [],
+            "compilerPath": "/usr/bin/gcc",
+            "cStandard": "c17",
+            "cppStandard": "c++14",
+            "intelliSenseMode": "linux-clang-x64"
+        }
+    ],
+    "version": 4
+}
