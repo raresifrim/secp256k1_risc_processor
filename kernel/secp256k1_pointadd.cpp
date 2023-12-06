@@ -92,16 +92,16 @@
             }
         }
 
-        void sub(ap_uint<256> A, ap_uint<256> B, ap_uint<256> &result)
+       void sub(ap_uint<256> A, ap_uint<256> B, ap_uint<256> &result)
         {
-            #pragma HLS inline
+            #pragma HLS INLINE
             ap_uint<257> sum = A - B;
             result = sum >= opM ? ap_uint<257>(sum + opM).range(255, 0) : sum.range(255, 0);
         }
 
         void add(ap_uint<256> A, ap_uint<256> B, ap_uint<256> &result)
         {
-            #pragma HLS inline
+            #pragma HLS INLINE
             ap_uint<257> sum = A + B;
             result = sum >= opM ? ap_uint<257>(sum - opM).range(255, 0) : sum.range(255, 0);
         }
@@ -109,7 +109,7 @@
         template <int INPUT_SIZE, int OUTPUT_SIZE>
         void karatsuba32(ap_uint<INPUT_SIZE> X, ap_uint<INPUT_SIZE> Y, ap_uint<OUTPUT_SIZE> &R)
         {
-            #pragma HLS expression_balance
+            #pragma HLS INLINE
             ap_uint<INPUT_SIZE / 2> X_hi = X.range(INPUT_SIZE - 1, INPUT_SIZE / 2);
             ap_uint<INPUT_SIZE / 2> X_lo = X.range((INPUT_SIZE / 2) - 1, 0);
             ap_uint<INPUT_SIZE / 2> Y_hi = Y.range(INPUT_SIZE - 1, INPUT_SIZE / 2);
@@ -142,7 +142,7 @@
         template <int INPUT_SIZE, int OUTPUT_SIZE>
         void karatsuba64(ap_uint<INPUT_SIZE> X, ap_uint<INPUT_SIZE> Y, ap_uint<OUTPUT_SIZE> &R)
         {
-            #pragma HLS expression_balance
+            #pragma HLS INLINE
             ap_uint<INPUT_SIZE / 2> X_hi = X.range(INPUT_SIZE - 1, INPUT_SIZE / 2);
             ap_uint<INPUT_SIZE / 2> X_lo = X.range((INPUT_SIZE / 2) - 1, 0);
             ap_uint<INPUT_SIZE / 2> Y_hi = Y.range(INPUT_SIZE - 1, INPUT_SIZE / 2);
@@ -176,7 +176,7 @@
         template <int INPUT_SIZE, int OUTPUT_SIZE>
         void karatsuba(ap_uint<INPUT_SIZE> X, ap_uint<INPUT_SIZE> Y, ap_uint<OUTPUT_SIZE> &R)
         {
-            #pragma HLS expression_balance
+            #pragma HLS INLINE
             ap_uint<INPUT_SIZE / 2> X_hi = X.range(INPUT_SIZE - 1, INPUT_SIZE / 2);
             ap_uint<INPUT_SIZE / 2> X_lo = X.range(INPUT_SIZE / 2 - 1, 0);
             ap_uint<INPUT_SIZE / 2> Y_hi = Y.range(INPUT_SIZE - 1, INPUT_SIZE / 2);
@@ -202,6 +202,68 @@
             R = mul;
         }
 
+        void mul(ap_uint<256> A, ap_uint<256> B, ap_uint<256> &result){
+            #pragma HLS INLINE
+
+            ap_uint<128> aH = A.range(255, 128);
+            ap_uint<128> aL = A.range(127, 0);
+            ap_uint<128> bH = B.range(255, 128);
+            ap_uint<128> bL = B.range(127, 0);
+
+            ap_uint<256> aLbH;
+            karatsuba<128, 256>(aL, bH, aLbH);
+
+            ap_uint<256> aHbL;
+            karatsuba<128, 256>(aH, bL, aHbL);
+
+            ap_uint<256> aHbH;
+            karatsuba<128, 256>(aH, bH, aHbH);
+
+            ap_uint<256> aLbL;
+            karatsuba<128, 256>(aL, bL, aLbL);
+
+            ap_uint<512> mid = aLbH + aHbL;
+
+            ap_uint<512> mid2 = (mid << 128) + aLbL;
+
+            ap_uint<512> mul = (ap_uint<512>(aHbH) << 256) + mid2;
+
+            ap_uint<256> c0 = mul.range(255, 0);
+            ap_uint<256> c1 = mul.range(511, 256);
+            ap_uint<256> w1 = 0;
+            ap_uint<256> w2 = 0;
+            ap_uint<256> w3 = 0;
+            ap_uint<256> w4 = 0;
+            ap_uint<256> w5 = 0;
+            ap_uint<256> w6 = 0;
+
+            w1.range(255, 32) = c1.range(223, 0);
+            w2.range(255, 9) = c1.range(246, 0);
+            w3.range(255, 8) = c1.range(247, 0);
+            w4.range(255, 7) = c1.range(248, 0);
+            w5.range(255, 6) = c1.range(249, 0);
+            w6.range(255, 4) = c1.range(251, 0);
+
+            ap_uint<256> s1 = c1.range(255, 252) + c1.range(255, 250) + c1.range(255, 249) + c1.range(255, 248) +
+                                  c1.range(255, 247) + c1.range(255, 224);
+            ap_uint<256> k11 = (s1 << 2) + (s1 << 1) + s1;
+            ap_uint<256> k = (s1 << 32) + (k11 << 7) + (s1 << 6) + (s1 << 4) + s1;
+
+            add(k, c0, result);
+            add(result, w1, result);
+            add(result, w2, result);
+            add(result, w3, result);
+            add(result, w4, result);
+            add(result, w5, result);
+            add(result, w6, result);
+            add(result, c1, result);
+
+            if (result >= opM)
+                result -= opM;
+
+        }
+
+
         /**
          * @brief: aop--all operations
          * type: 000-addMod;    001-subMod;     010-prodMod
@@ -209,6 +271,7 @@
         void aop(ap_uint<2> type, DType opA, DType opB, DType& opR, IType pr1, IType& pr2)
         {
             #pragma HLS PIPELINE
+            #pragma HLS expression_balance
             DType sum;
             
             if(type == AOP_ADDMOD)
@@ -216,72 +279,14 @@
             
             else if(type == AOP_SUBMOD)
                 sub(opA, opB, sum);
-
-            else if(type == AOP_PRODMOD){    
-                #pragma HLS expression_balance
-
-                ap_uint<128> aH = opA.range(255, 128);
-                ap_uint<128> aL = opA.range(127, 0);
-                ap_uint<128> bH = opB.range(255, 128);
-                ap_uint<128> bL = opB.range(127, 0);
-
-                ap_uint<256> aLbH;
-                karatsuba<128, 256>(aL, bH, aLbH);
-
-                ap_uint<256> aHbL;
-                karatsuba<128, 256>(aH, bL, aHbL);
-
-                ap_uint<256> aHbH;
-                karatsuba<128, 256>(aH, bH, aHbH);
-
-                ap_uint<256> aLbL;
-                karatsuba<128, 256>(aL, bL, aLbL);
-
-                ap_uint<512> mid = aLbH + aHbL;
-
-                ap_uint<512> mid2 = (mid << 128) + aLbL;
-
-                ap_uint<512> mul = (ap_uint<512>(aHbH) << 256) + mid2;
-
-                ap_uint<256> c0 = mul.range(255, 0);
-                ap_uint<256> c1 = mul.range(511, 256);
-                ap_uint<256> w1 = 0;
-                ap_uint<256> w2 = 0;
-                ap_uint<256> w3 = 0;
-                ap_uint<256> w4 = 0;
-                ap_uint<256> w5 = 0;
-                ap_uint<256> w6 = 0;
-
-                w1.range(255, 32) = c1.range(223, 0);
-                w2.range(255, 9) = c1.range(246, 0);
-                w3.range(255, 8) = c1.range(247, 0);
-                w4.range(255, 7) = c1.range(248, 0);
-                w5.range(255, 6) = c1.range(249, 0);
-                w6.range(255, 4) = c1.range(251, 0);
-
-                ap_uint<256> s1 = c1.range(255, 252) + c1.range(255, 250) + c1.range(255, 249) + c1.range(255, 248) +
-                                  c1.range(255, 247) + c1.range(255, 224);
-
-                ap_uint<256> k11 = (s1 << 2) + (s1 << 1) + s1;
-
-                ap_uint<256> k = (s1 << 32) + (k11 << 7) + (s1 << 6) + (s1 << 4) + s1;
-
-                add(k, c0, sum);
-                add(sum, w1, sum);
-                add(sum, w2, sum);
-                add(sum, w3, sum);
-                add(sum, w4, sum);
-                add(sum, w5, sum);
-                add(sum, w6, sum);
-                add(sum, c1, sum);
-
-                if (sum >= opM)
-                    sum -= opM;
-            }
+            
+            else if(type == AOP_PRODMOD)
+                mul(opA, opB, sum);
 
             opR = sum;
             pr2 = pr1;
         }
+        
 
         void u_processor(IType pa, IType pb, IType pr, ap_uint<2> op_type){
             #pragma HLS INLINE off

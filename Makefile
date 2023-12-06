@@ -63,11 +63,11 @@ PLATFORM_BLOCKLIST += samsung vck zc u2_ nodma v70
 HOST_SRCS += host/host_$(DESIGN).cpp
 HOST_SRCS += kernel/secp256k1.hpp
 HOST_SRCS += ext/xcl2.cpp
-CXXFLAGS += -I$(XFLIB_DIR)/L1/include
+CXXFLAGS += -I$(XFLIB_DIR)/L1/include #security library for software validation
 CXXFLAGS += -Ihost
 CXXFLAGS += -Ikernel
 CXXFLAGS += -Iext
-CXXFLAGS += -I$(XFLIB_DIR)/../utils/L1/include
+CXXFLAGS += -I$(XFLIB_DIR)/../utils/L1/include #hw utils library
 
 # Host compiler global settings
 CXXFLAGS += -fmessage-length=0
