@@ -86,7 +86,7 @@ bool verify(ap_uint<256> *results, std::vector<ap_uint<256>> expected_results)
 	bool match = true;
 	for (int i = 0; i < TEST_RUNS * 3; i++)
 	{
-		//std::cout << std::hex << results[i] << " == " << expected_results[i] << std::endl;
+		std::cout << std::hex << results[i] << " == " << expected_results[i] << std::endl;
 		if (results[i] != expected_results[i])
 		{
 			match = false;
