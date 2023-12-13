@@ -276,6 +276,9 @@
 
         //this implements the instruction fetch and instruction decode stages of the point processing unit
         void if_id_task(hls::stream<IType>& pa_stream, hls::stream<IType>& pb_stream, hls::stream<IType>& pr_stream, hls::stream<ap_uint<2>>& op_stream){ //outputs to RR stage
+            
+            #pragma HLS INLINE off
+
             //Instruction format:
             //opa  opb  opr  optype
             //xxxx_xxxx_xxxx_xxxx
@@ -319,6 +322,7 @@
             //declaring it as a class parameter will not work, and will try to implement it as RAM memory
 
             for (unsigned int pc = 0; pc < 24; pc++){
+                #pragma HLS pipeline
                 OpType instruct = InstrMem[pc];
                 IType pa = IType(0x00F & instruct.range(15, 12));
                 IType pb = IType(0x00F & instruct.range(11, 8));
@@ -331,7 +335,7 @@
                     pa_stream.write(pa_offset);
                     pb_stream.write(pb_offset);
                     pr_stream.write(pr_offset);
-                    op_stream.write(op_offset);
+                    op_stream.write(op_type);
                 } 
             }
         }
@@ -339,51 +343,97 @@
         //this implements the register read stage of the point processing unit
         void rr_task(hls::stream<IType>& pa_stream, hls::stream<IType>& pb_stream, hls::stream<IType>& pr_stream_id, hls::stream<ap_uint<2>>& op_stream_id, //inputs from IF_ID stage
                     hls::stream<DType>& opA_stream, hls::stream<DType>& opB_stream, hls::stream<IType>& pr_stream_ex, hls::stream<ap_uint<2>>& op_stream_ex, //outputs to EX stage
-                    hls::stream<IType>& pr_wb_stream){ //inputs from WB stage 
+                    hls::stream<IType>& pr_stream_wb, hls::stream<DType>& opR_stream){ //inputs from EX stage 
             
-            xf::common::utils_hw::UramArray<1, 4096, 1> free_list;
-            for(unsigned int i=0; i<NUM_POINTS; i++){
+            #pragma HLS INLINE off
+
+            static xf::common::utils_hw::UramArray<1, 4096, 1> free_list;
+
+            //for(unsigned int i=0; i<NUM_POINTS; i++){
+                //#pragma HLS pipeline
+                //#pragma HLS dependence variable=DataMemory type=inter false
+                //#pragma HLS dependence variable=DataMemory type=intra false
+                //#pragma HLS DEPENDENCE variable = free_list.blocks inter false
+
                 IType pa = pa_stream.read();
                 IType pb = pb_stream.read();
-                IType pr_wb = pr_wb_stream.read();
                 IType pr_id = pr_stream_id.read();
                 ap_uint<2> op_id = op_stream_id.read();
 
+                ap_uint<1> pa_blocked, pb_blocked;
+                do{
+                    IType pr;
+                    if(pr_stream_wb.read_nb(pr)) { 
+                    //check if we need to update free_list
+                    //if multiple addresses available update all of them
+                        DType opR = opR_stream.read();
+                        store_array(opR, pr);
+                        free_list.write(pr, 0);
+                    }               
+                    //check freelist
+                    pa_blocked = free_list.read(pa);
+                    pb_blocked = free_list.read(pb);
+                }while(pa_blocked == ap_uint<1>("0x1") || pb_blocked == ap_uint<1>("0x1"));
+                    
                 DType opA, opB;
-                load_array(opA, pa_offset);
-                load_array(opB, pb_offset);
-            }
+                load_array(opA, pa);
+                load_array(opB, pb);
+                free_list.write(pr_id, 1);
+                opA_stream.write(opA);
+                opB_stream.write(opB);
+                pr_stream_ex.write(pr_id);
+                op_stream_ex.write(op_id);        
+                
+            //}
         }
 
         //this implements the execute stage of the point processing unit
         void ex_task(hls::stream<DType>& opA_stream, hls::stream<DType>& opB_stream, hls::stream<IType>& pr_stream_rr, hls::stream<ap_uint<2>>& op_stream, //inputs from RR stage
-                     hls::stream<DType>& opR_stream, hls::stream<IType>& pr_stream_wb){ //outputs to WB
+                     hls::stream<DType>& opR_stream, hls::stream<IType>& pr_stream_ex){ //outputs to WB
             
+            #pragma HLS INLINE off
+            #pragma HLS pipeline
             DType opA = opA_stream.read();
             DType opB = opB_stream.read();
+            IType pr = pr_stream_rr.read();
             ap_uint<2> op_type = op_stream.read();
             
             DType opR;
             aop(op_type, opA, opB, opR);
             
             opR_stream.write(opR);
-            pr_stream_wb.write(pr_stream_rr.read());
-        }
-
-        //this implements the write back stage of the point processing unit
-        void wb_task(hls::stream<DType>& opR_stream, hls::stream<IType>& pr_stream_ex, //inputs from EX stage
-                     hls::stream<IType>& pr_stream_rr){ //output back to RR stage 
-
-            DType opR = opR_stream.read();
-            IType pr = pr_stream_ex.read();    
-            store_array(opR, pr);
-            pr_stream_rr.write(pr);
+            pr_stream_ex.write(pr);
         }
 
         void u_processor(){
             #pragma HLS INLINE off
-              
+            #pragma HLS DATAFLOW
+            
+            //IF_ID streams
+            hls::stream<IType> pa_stream_if_id("pa_stream_if_id");
+            hls::stream<IType> pb_stream_if_id("pb_stream_if_id");
+            hls::stream<IType> pr_stream_if_id("pr_stream_if_id");
+            hls::stream<ap_uint<2>> op_stream_if_id("op_stream_if_id");
+            
+            //RR streams
+            hls::stream<DType> opA_stream("opA_stream");
+            hls::stream<DType> opB_stream("opB_stream");
+            hls::stream<IType> pr_stream_rr("pr_stream_rr");
+            hls::stream<ap_uint<2>> op_stream_rr("op_stream_rr");
 
+            //EX streams
+            hls::stream<DType> opR_stream("opR_stream");
+            hls::stream<IType> pr_stream_ex("pr_stream_ex");
+            
+
+            if_id_task(pa_stream_if_id, pb_stream_if_id, pr_stream_if_id, op_stream_if_id);
+            
+            rr_task(pa_stream_if_id, pb_stream_if_id, pr_stream_if_id, op_stream_if_id, //inputs from IF_ID stage
+                    opA_stream, opB_stream, pr_stream_rr, op_stream_rr, //outputs to EX stage
+                    pr_stream_ex, opR_stream);
+
+            ex_task(opA_stream, opB_stream, pr_stream_rr, op_stream_rr, //inputs from RR stage
+                    opR_stream, pr_stream_ex);
         }
 
         // st 10-36
