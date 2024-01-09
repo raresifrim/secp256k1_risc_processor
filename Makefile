@@ -132,7 +132,7 @@ $(BUILD_DIR)/krnl_point_add.xclbin: $(TEMP_DIR)/secp256k1_pointadd.xo $(TEMP_DIR
 $(BUILD_DIR)/krnl_point_mul.xclbin: $(TEMP_DIR)/secp256k1_pointmul.xo $(TEMP_DIR)/secp256k1_pointdbl.xo $(TEMP_DIR)/secp256k1_pointadd.xo $(TEMP_DIR)/secp256k1_mem2stream.xo $(TEMP_DIR)/secp256k1_stream2mem.xo
 	mkdir -p $(BUILD_DIR)
 	v++ -l $(VPP_FLAGS) $(VPP_LDFLAGS) -t $(TARGET) --platform $(PLATFORM) --temp_dir $(TEMP_DIR) -o'$(LINK_OUTPUT)' --config conn_$(DESIGN).cfg  $(+)
-	v++ -p $(LINK_OUTPUT) $(VPP_FLAGS) -t $(TARGET) --platform $(PLATFORM) --package.out_dir $(PACKAGE_OUT) -o $(BUILD_DIR)/krnl_point_add.xclbin
+	v++ -p $(LINK_OUTPUT) $(VPP_FLAGS) -t $(TARGET) --platform $(PLATFORM) --package.out_dir $(PACKAGE_OUT) -o $(BUILD_DIR)/krnl_point_mul.xclbin
 ############################## Setting Rules for Host (Building Host Executable) ####################################
 $(EXECUTABLE): $(HOST_SRCS) | check-xrt
 		g++ -w -o $@ $^ $(CXXFLAGS) $(LDFLAGS)

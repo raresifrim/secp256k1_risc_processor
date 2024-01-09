@@ -274,10 +274,43 @@
             opR = sum;
         }
 
-        //this implements the instruction fetch and instruction decode stages of the point processing unit
-        void if_id_task(hls::stream<IType>& pa_stream, hls::stream<IType>& pb_stream, hls::stream<IType>& pr_stream, hls::stream<ap_uint<2>>& op_stream){ //outputs to RR stage
-            
+        void u_processor(IType pa, IType pb, IType pr, ap_uint<2> op_type){
             #pragma HLS INLINE off
+            //from here we need to execute each instruction for every availale point
+            for (unsigned i = 0; i < NUM_POINTS; i++)
+            {
+                #pragma HLS pipeline rewind
+                #pragma HLS allocation function instances = aop limit = 1
+                //no real dependence between loop iterations as each point accesses an address by offset
+                #pragma HLS dependence variable=DataMemory type=inter false
+                //in case pr=pa or pr=pb, its a false WAR dependence and can be ignored
+                #pragma HLS dependence variable=DataMemory type=intra false
+                    
+                //Stage I: RR=read registers
+                DType opA, opB;
+                IType pr2 = pr + (i<<offset_address); //propagate write-back address through RR stage
+                IType pa2 = pa + (i<<offset_address);
+                IType pb2 = pb + (i<<offset_address); 
+                ap_uint<2> op_type2 = op_type;
+                load_array(opA, pa2);
+                load_array(opB, pb2);
+               
+                //Stage II: EX=Execute instruction
+                DType opR;
+                aop(op_type2, opA, opB, opR);
+
+                //Stage III: WB=Write Back
+                store_array(opR, pr2);
+            }
+        }
+
+        // st 10-36
+        void doubleJacobian(hls::stream_of_blocks<point_jacobian>& streamP, hls::stream_of_blocks<point_jacobian>& streamQ,
+                            hls::stream_of_blocks<point_jacobian>& streamR, hls::stream_of_blocks<point_jacobian>& streamG){
+            #pragma HLS INLINE off
+            //this module must be sequential in order to not overwrite data memory with values from new batch
+            #pragma HLS PIPELINE off 
+            const int g_offset = 10;
 
             //Instruction format:
             //opa  opb  opr  optype
@@ -315,134 +348,10 @@
                 OpType("0b1000100010000000"), // addmod(8,8,8)
                 OpType("0b1001100000010001")  // submod(9,8,1) -> Y2
             };
-
-
             #pragma HLS bind_storage variable=InstrMem type=ROM_1P impl=AUTO
             //in order to properly implement a ROM memory, it must be local to the function that uses it
             //declaring it as a class parameter will not work, and will try to implement it as RAM memory
 
-            for (unsigned int pc = 0; pc < 24; pc++){
-                #pragma HLS pipeline
-                OpType instruct = InstrMem[pc];
-                IType pa = IType(0x00F & instruct.range(15, 12));
-                IType pb = IType(0x00F & instruct.range(11, 8));
-                IType pr = IType(0x00F & instruct.range(7, 4));
-                ap_uint<2> op_type = instruct.range(2, 0);
-                for(unsigned int i=0; i<NUM_POINTS; i++){
-                    IType pr_offset = pr + (i<<offset_address);
-                    IType pa_offset = pa + (i<<offset_address);
-                    IType pb_offset = pb + (i<<offset_address);
-                    pa_stream.write(pa_offset);
-                    pb_stream.write(pb_offset);
-                    pr_stream.write(pr_offset);
-                    op_stream.write(op_type);
-                } 
-            }
-        }
-
-        //this implements the register read stage of the point processing unit
-        void rr_task(hls::stream<IType>& pa_stream, hls::stream<IType>& pb_stream, hls::stream<IType>& pr_stream_id, hls::stream<ap_uint<2>>& op_stream_id, //inputs from IF_ID stage
-                    hls::stream<DType>& opA_stream, hls::stream<DType>& opB_stream, hls::stream<IType>& pr_stream_ex, hls::stream<ap_uint<2>>& op_stream_ex, //outputs to EX stage
-                    hls::stream<IType>& pr_stream_wb, hls::stream<DType>& opR_stream){ //inputs from EX stage 
-            
-            #pragma HLS INLINE off
-
-            static xf::common::utils_hw::UramArray<1, 4096, 1> free_list;
-
-            //for(unsigned int i=0; i<NUM_POINTS; i++){
-                //#pragma HLS pipeline
-                //#pragma HLS dependence variable=DataMemory type=inter false
-                //#pragma HLS dependence variable=DataMemory type=intra false
-                //#pragma HLS DEPENDENCE variable = free_list.blocks inter false
-
-                IType pa = pa_stream.read();
-                IType pb = pb_stream.read();
-                IType pr_id = pr_stream_id.read();
-                ap_uint<2> op_id = op_stream_id.read();
-
-                ap_uint<1> pa_blocked, pb_blocked;
-                do{
-                    IType pr;
-                    if(pr_stream_wb.read_nb(pr)) { 
-                    //check if we need to update free_list
-                    //if multiple addresses available update all of them
-                        DType opR = opR_stream.read();
-                        store_array(opR, pr);
-                        free_list.write(pr, 0);
-                    }               
-                    //check freelist
-                    pa_blocked = free_list.read(pa);
-                    pb_blocked = free_list.read(pb);
-                }while(pa_blocked == ap_uint<1>("0x1") || pb_blocked == ap_uint<1>("0x1"));
-                    
-                DType opA, opB;
-                load_array(opA, pa);
-                load_array(opB, pb);
-                free_list.write(pr_id, 1);
-                opA_stream.write(opA);
-                opB_stream.write(opB);
-                pr_stream_ex.write(pr_id);
-                op_stream_ex.write(op_id);        
-                
-            //}
-        }
-
-        //this implements the execute stage of the point processing unit
-        void ex_task(hls::stream<DType>& opA_stream, hls::stream<DType>& opB_stream, hls::stream<IType>& pr_stream_rr, hls::stream<ap_uint<2>>& op_stream, //inputs from RR stage
-                     hls::stream<DType>& opR_stream, hls::stream<IType>& pr_stream_ex){ //outputs to WB
-            
-            #pragma HLS INLINE off
-            #pragma HLS pipeline
-            DType opA = opA_stream.read();
-            DType opB = opB_stream.read();
-            IType pr = pr_stream_rr.read();
-            ap_uint<2> op_type = op_stream.read();
-            
-            DType opR;
-            aop(op_type, opA, opB, opR);
-            
-            opR_stream.write(opR);
-            pr_stream_ex.write(pr);
-        }
-
-        void u_processor(){
-            #pragma HLS INLINE off
-            #pragma HLS DATAFLOW
-            
-            //IF_ID streams
-            hls::stream<IType> pa_stream_if_id("pa_stream_if_id");
-            hls::stream<IType> pb_stream_if_id("pb_stream_if_id");
-            hls::stream<IType> pr_stream_if_id("pr_stream_if_id");
-            hls::stream<ap_uint<2>> op_stream_if_id("op_stream_if_id");
-            
-            //RR streams
-            hls::stream<DType> opA_stream("opA_stream");
-            hls::stream<DType> opB_stream("opB_stream");
-            hls::stream<IType> pr_stream_rr("pr_stream_rr");
-            hls::stream<ap_uint<2>> op_stream_rr("op_stream_rr");
-
-            //EX streams
-            hls::stream<DType> opR_stream("opR_stream");
-            hls::stream<IType> pr_stream_ex("pr_stream_ex");
-            
-
-            if_id_task(pa_stream_if_id, pb_stream_if_id, pr_stream_if_id, op_stream_if_id);
-            
-            rr_task(pa_stream_if_id, pb_stream_if_id, pr_stream_if_id, op_stream_if_id, //inputs from IF_ID stage
-                    opA_stream, opB_stream, pr_stream_rr, op_stream_rr, //outputs to EX stage
-                    pr_stream_ex, opR_stream);
-
-            ex_task(opA_stream, opB_stream, pr_stream_rr, op_stream_rr, //inputs from RR stage
-                    opR_stream, pr_stream_ex);
-        }
-
-        // st 10-36
-        void doubleJacobian(hls::stream_of_blocks<point_jacobian>& streamP, hls::stream_of_blocks<point_jacobian>& streamQ,
-                            hls::stream_of_blocks<point_jacobian>& streamR, hls::stream_of_blocks<point_jacobian>& streamG){
-            #pragma HLS INLINE off
-            //this module must be sequential in order to not overwrite data memory with values from new batch
-            #pragma HLS PIPELINE off 
-            const int g_offset = 10;
             LOAD_INTO_MEM:{
                 //tuple represents an affine point and the scalar which needs to be multiplied together
                 LOAD_P:for (unsigned i = 0; i < NUM_POINTS; i++)
@@ -469,8 +378,21 @@
                 }
             }
 
-            PROCESS_POINTS:{ //start our point processing unit 
-                u_processor();
+            PROCESS_POINTS:{
+                for (ap_uint<5> pc = 0; pc < 24; pc++)
+                {
+                    //Stage I: IF=fetch instruction from memory
+                    OpType instruct = InstrMem[pc];
+                
+                    //Stage II: ID=decode instruction
+                    IType pa = IType(0x00F & instruct.range(15, 12));
+                    IType pb = IType(0x00F & instruct.range(11, 8));
+                    IType pr = IType(0x00F & instruct.range(7, 4));
+                    ap_uint<2> op_type = instruct.range(2, 0);
+                
+                    //Stage III: EX=process batch of points
+                    u_processor(pa, pb, pr, op_type);
+                }
             }
 
             STREAM_RESULTS:{

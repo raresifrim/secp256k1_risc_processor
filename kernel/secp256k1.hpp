@@ -16,4 +16,4 @@
 #define AOP_DEPTH 48
 typedef ap_uint<256> point_jacobian[3];
 
-#define TEST_RUNS NUM_POINTS*1 //we should have test batches multiple of supported point batches
+#define TEST_RUNS NUM_POINTS //we should have test batches multiple of supported point batches

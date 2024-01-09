@@ -130,7 +130,7 @@ void init_data(std::vector<ap_uint<256>> &p, std::vector<ap_uint<256>> &r) {
 bool verify(ap_uint<256> *results, std::vector<ap_uint<256>> expected_results)
 {
 	bool match = true;
-	for (int i = 0; i < MUL_TEST_RUNS * 3; i++)
+	for (int i = 0; i < expected_results.size(); i++)
 	{
 		std::cout << std::hex << results[i] << " == " << expected_results[i] << std::endl;
 		if (results[i] != expected_results[i])
