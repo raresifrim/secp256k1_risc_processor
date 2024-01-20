@@ -31,9 +31,8 @@
 #include <unistd.h>
 #include <iomanip>
 //#include <boost/algorithm/hex.hpp>
-
-#include "../kernel/secp256k1.hpp"
 #include "xf_security/ecdsa_jocobian.hpp"
+#include "../kernel/secp256k1.hpp"
 
 // This extension file is required for stream APIs
 #include "CL/cl_ext_xilinx.h"
@@ -73,10 +72,10 @@ void init_data(std::vector<ap_uint<256>> &p,
 		q.push_back(Gy);
 		q.push_back(rshift); //check if shift works
 		
-		//in order to describe behaviour from point multiplication we perform addition if last bit is 1
-		if(rshift[0] == ap_uint<1>("0x1"))
+		//in order to describe behaviour from point multiplication we perform addition if most significant bit is 1
+		if(rshift[255] == ap_uint<1>("0x1"))
 			ecdsa_engine.addJacobian(pdbx, pdby, pdbz, Gx, Gy, Gz, pdbx, pdby, pdbz);
-		rshift >>= 1;
+		rshift <<= 1;
 
 		r.push_back(pdbx);
 		r.push_back(pdby);
@@ -91,7 +90,7 @@ void init_data(std::vector<ap_uint<256>> &p,
 bool verify_r(ap_uint<256> *results, std::vector<ap_uint<256>> expected_results)
 {
 	bool match = true;
-	for (int i = 0; i < TEST_RUNS; i=i+3)
+	for (int i = 0; i < expected_results.size(); i=i+3)
 	{
 		xf::security::ecdsaSecp256k1<256> ecdsa_engine;
     	ecdsa_engine.init();
@@ -100,11 +99,10 @@ bool verify_r(ap_uint<256> *results, std::vector<ap_uint<256>> expected_results)
 		ecdsa_engine.fromJacobian(expected_results[i], expected_results[i+1], expected_results[i+2], ex, ey);
 		
 		//std::cout << std::hex << rx << " == " << ex << " && " << std::endl << ry <<  " == " << ey << std::endl << std::endl;
-		
 		if ((rx != ex) || (ry != ey))
 		{
 			match = false;
-			break;
+			//break;
 		}
 	}
 	std::cout << std::endl
@@ -115,7 +113,7 @@ bool verify_r(ap_uint<256> *results, std::vector<ap_uint<256>> expected_results)
 bool verify_g(ap_uint<256> *results, std::vector<ap_uint<256>> expected_results)
 {
 	bool match = true;
-	for (int i = 0; i < TEST_RUNS * 3; i++)
+	for (int i = 0; i < expected_results.size(); i++)
 	{
 		//std::cout << std::hex << results[i] << " == " << expected_results[i] << std::endl;
 		if (results[i] != expected_results[i])

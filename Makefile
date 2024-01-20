@@ -67,7 +67,6 @@ CXXFLAGS += -I$(XFLIB_DIR)/security/L1/include #security library for software va
 CXXFLAGS += -Ihost
 CXXFLAGS += -Ikernel
 CXXFLAGS += -Iext
-CXXFLAGS += -I$(XFLIB_DIR)/utils/L1/include
 
 # Host compiler global settings
 CXXFLAGS += -fmessage-length=0
@@ -78,7 +77,7 @@ VPP_FLAGS += --save-temps
 VPP_FLAGS += --hls.jobs 8
 VPP_LDFLAGS += --optimize 2 --vivado.impl.job 8 --vivado.synth.jobs 8
 
-VPP_FLAGS += -I$(XFLIB_DIR)/utils/L1/include
+VPP_FLAGS += -I$(XFLIB_DIR)/security/L1/include
 
 EXECUTABLE = ./host_$(DESIGN)
 EMCONFIG_DIR = $(TEMP_DIR)
@@ -169,4 +168,4 @@ cleanall: clean
 	-$(RMDIR) package.*
 	-$(RMDIR) .ipcache
 	-$(RMDIR) .run
-	-$(RMDIR) _x* *xclbin.run_summary qemu-memory-_* emulation _vimage pl* start_simulation.sh *.xclbin emconfig*
+	-$(RMDIR) _x* *xclbin.run_summary qemu-memory-_* emulation _vimage pl* start_simulation.sh *.xclbin emconfig* *.protoinst

@@ -40,7 +40,7 @@
 
 #include <sys/time.h>
 
-#define MUL_TEST_RUNS TEST_RUNS*3 //we want to always have a perfect number of three batches
+#define MUL_TEST_RUNS NUM_POINTS*3 //we want to always have a perfect number of two batches
 
 inline int tvdiff(struct timeval *tv0, struct timeval *tv1)
 {
@@ -48,12 +48,15 @@ inline int tvdiff(struct timeval *tv0, struct timeval *tv1)
 }
 
 void init_data(std::vector<ap_uint<256>> &p, std::vector<ap_uint<256>> &r) {
+
+	std::cout << "Generating test data for benchmarking..." <<std::endl;
+
 	ap_uint<512> P = ap_uint<512>("0xc7b15d2bdf22b4351ecd30e7eedf120124496a68b2280018ca817d1786f191b4b5b5025f28b9dc46339f0c342dceec5f7f36e3ef77e0336657d5c215975368fe");    
 	ap_uint<256> n = ap_uint<256>("0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141");
 	ap_uint<256> Gx = ap_uint<256>("0x79BE667EF9DCBBAC55A06295CE870B07029BFCDB2DCE28D959F2815B16F81798"); //GX
     ap_uint<256> Gy = ap_uint<256>("0x483ADA7726A3C4655DA4FBFC0E1108A8FD17B448A68554199C47D08FFB10D4B8"); //GY
 
-	std::ifstream myfile("output-cpu.txt");
+	std::ifstream myfile("/home/rares/output-cpu.txt");
 	
 	if (myfile.is_open())
 	{ // always check whether the file is open
@@ -98,7 +101,7 @@ void init_data(std::vector<ap_uint<256>> &p, std::vector<ap_uint<256>> &r) {
 			ecdsa_engine.productJacobian(
 						 P.range(511,256),
                          P.range(255,0),
-                         ap_uint<256>(1),
+                         ap_uint<256>("0x1"),
                          u2,
                          X1,
                          Y1,
@@ -107,7 +110,7 @@ void init_data(std::vector<ap_uint<256>> &p, std::vector<ap_uint<256>> &r) {
 			ecdsa_engine.productJacobian(
 						 Gx,
                          Gy,
-                         ap_uint<256>(1),
+                         ap_uint<256>("0x1"),
                          u1,
                          X2,
                          Y2,
@@ -123,6 +126,9 @@ void init_data(std::vector<ap_uint<256>> &p, std::vector<ap_uint<256>> &r) {
 			r.push_back(Y2);
 			r.push_back(Z2);
 		}
+	} else {
+		std::cout<<"COULD NOT OPEN TEST FILE!" << std::endl;
+		exit(1);
 	}
 
 }
@@ -130,12 +136,19 @@ void init_data(std::vector<ap_uint<256>> &p, std::vector<ap_uint<256>> &r) {
 bool verify(ap_uint<256> *results, std::vector<ap_uint<256>> expected_results)
 {
 	bool match = true;
-	for (int i = 0; i < expected_results.size(); i++)
+	xf::security::ecdsaSecp256k1<256> ecdsa_engine;
+    ecdsa_engine.init();
+	ap_uint<256> rx, ry, ex, ey;
+	for (int i = 0; i < expected_results.size(); i=i+3)
 	{
-		std::cout << std::hex << results[i] << " == " << expected_results[i] << std::endl;
-		if (results[i] != expected_results[i])
+		ecdsa_engine.fromJacobian(results[i], results[i+1], results[i+2], rx, ry);
+		ecdsa_engine.fromJacobian(expected_results[i], expected_results[i+1], expected_results[i+2], ex, ey);
+
+		//std::cout << std::hex << rx << " == " << ex << " && " << std::endl << ry <<  " == " << ey << std::endl << std::endl;
+		if ((rx != ex) || (ry != ey))
 		{
 			match = false;
+			//break;
 		}
 	}
 	std::cout << std::endl
