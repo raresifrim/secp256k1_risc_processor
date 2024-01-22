@@ -309,6 +309,11 @@ void schedule_unit( // inputs from fetch unit
     if (pr_stream.read_nb(pr))
     { // write has priority first and should be hadled everytime it has data available
         free_list[pr] = ap_uint<1>("0x0");
+        #if NUM_POINTS == 8
+            //for 8 points/batch we need to wait for all available results
+            //otherwise we get wrong result because of bad sync in pipeline 
+            return;
+        #endif
     }
 
     // when operands are blocked we cannot read any new instruction
@@ -377,6 +382,11 @@ void memory_unit( // inputs from schedule unit
     { // write has priority first and should be hadled everytime it has data available
         DType opR = opR_stream.read();
         DataMemory.store_array(pr, opR);
+        #if NUM_POINTS == 8
+            //for 8 points/batch we need to wait for all available results
+            //otherwise we get wrong result because of bad sync in pipeline 
+            return;
+        #endif
     }
 
     instruction_woffset instr;
@@ -389,7 +399,6 @@ void memory_unit( // inputs from schedule unit
             for (ap_uint<2> j = 0; j < 3; j++)
             {
                 DType r, g;
-
                 IType address_r = (keep_flag[0] == ap_uint<1>("0x1")) ? // check if we need to use result produced by PADD unit
                                     IType(j + instr.pr) : IType(j + instr.pr + c_offset);
                 #pragma HLS bind_op variable = address_r op = add impl = fabric
@@ -420,14 +429,17 @@ void memory_unit( // inputs from schedule unit
 
         if (instr.op == AOP_STORE)
         {
-#pragma HLS PIPELINE off
-
             ap_uint<3> p_zero = 0;
+            ap_uint<3> q_keep = 0;
             hls::read_lock<point_jacobian> p(streamP);
+            hls::read_lock<point_jacobian> q(streamQ);
             for (ap_uint<2> j = 0; j < 3; j++)
             {
                 DType coordinate_p = p[j];
+                DType coordinate_q = q[j];
+
                 p_zero[j] = (coordinate_p == 0) ? ap_uint<1>("0x1") : ap_uint<1>("0x0");
+                q_keep[j] = coordinate_q[MDATA-1];
 
                 IType address_p = j + instr.pr;
                 #pragma HLS bind_op variable = address_p op = add impl = fabric
@@ -436,15 +448,6 @@ void memory_unit( // inputs from schedule unit
                 IType address_p2 = j + instr.pr + c_offset;
                 #pragma HLS bind_op variable = address_p2 op = add impl = fabric
                 DataMemory.store_array(address_p2, coordinate_p);
-            }
-            zero_flag = ap_uint<1>(p_zero[2]).concat(ap_uint<NUM_POINTS - 1>(zero_flag.range(NUM_POINTS - 1, 1)));
-
-            ap_uint<3> q_keep = 0;
-            hls::read_lock<point_jacobian> q(streamQ);
-            for (ap_uint<2> j = 0; j < 3; j++)
-            {
-                DType coordinate_q = q[j];
-                q_keep[j] = coordinate_q[MDATA-1];
 
                 IType address_q = j + instr.pr + g_offset;
                 #pragma HLS bind_op variable = address_q op = add impl = fabric
@@ -454,6 +457,7 @@ void memory_unit( // inputs from schedule unit
                 else
                     DataMemory.store_array(address_q, coordinate_q);
             }
+            zero_flag = ap_uint<1>(p_zero[2]).concat(ap_uint<NUM_POINTS - 1>(zero_flag.range(NUM_POINTS - 1, 1)));
             keep_flag = ap_uint<1>(q_keep[2]).concat(ap_uint<NUM_POINTS - 1>(keep_flag.range(NUM_POINTS - 1, 1)));
 
             return;

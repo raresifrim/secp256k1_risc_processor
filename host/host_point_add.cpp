@@ -98,7 +98,7 @@ bool verify_r(ap_uint<256> *results, std::vector<ap_uint<256>> expected_results)
 		ecdsa_engine.fromJacobian(results[i], results[i+1], results[i+2], rx, ry);
 		ecdsa_engine.fromJacobian(expected_results[i], expected_results[i+1], expected_results[i+2], ex, ey);
 		
-		//std::cout << std::hex << rx << " == " << ex << " && " << std::endl << ry <<  " == " << ey << std::endl << std::endl;
+		std::cout << std::hex << rx << " == " << ex << " && " << std::endl << ry <<  " == " << ey << std::endl << std::endl;
 		if ((rx != ex) || (ry != ey))
 		{
 			match = false;

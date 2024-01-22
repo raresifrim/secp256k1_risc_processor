@@ -1,0 +1,81 @@
+07:17:51 INFO  : updated workspace path: 
+07:17:51 INFO  : updated workspace path: 
+07:17:51 INFO  : bash, -c, source /tools/Xilinx/Vitis/2023.2/tps/lnx64/lopper-1.1.0/env/bin/activate && python /tools/Xilinx/Vitis/2023.2/data/embeddedsw/scripts/pyesw//repo.py -st  /tools/Xilinx/Vitis/2023.2/data/embeddedsw && deactivate
+07:17:53 INFO  : Successfully created repository data at /tmp/rigel_lopper_rares9461653096413932500
+07:17:53 INFO  : bash, -c, source /tools/Xilinx/Vitis/2023.2/tps/lnx64/lopper-1.1.0/env/bin/activate && python /tools/Xilinx/Vitis/2023.2/data/embeddedsw/scripts/pyesw//get_template_data.py -d /tmp/rigel_lopper_rares8757328048727140066 -r /tmp/rigel_lopper_rares9461653096413932500/.repo.yaml && deactivate
+07:17:53 INFO  : Embedded Template List generated successfully
+07:17:53 INFO  : bash, -c, source /tools/Xilinx/Vitis/2023.2/tps/lnx64/lopper-1.1.0/env/bin/activate && python /tools/Xilinx/Vitis/2023.2/data/embeddedsw/scripts/pyesw//repo.py -st  /tools/Xilinx/Vitis/2023.2/data/embeddedsw && deactivate
+07:17:53 INFO  : Successfully created repository data at /tmp/rigel_lopper_rares10361997917541838075
+07:17:53 INFO  : bash, -c, source /tools/Xilinx/Vitis/2023.2/tps/lnx64/lopper-1.1.0/env/bin/activate && python /tools/Xilinx/Vitis/2023.2/data/embeddedsw/scripts/pyesw//get_template_data.py -d /tmp/rigel_lopper_rares12708058973921196533 -r /tmp/rigel_lopper_rares10361997917541838075/.repo.yaml && deactivate
+07:17:54 INFO  : Embedded Template List generated successfully
+07:19:28 INFO  : Terminating Vitis C++ Server
+07:19:28 INFO  : Vitis C++ Server terminated
+14:48:50 INFO  : updated workspace path: 
+14:48:50 INFO  : updated workspace path: 
+14:48:50 INFO  : bash, -c, source /tools/Xilinx/Vitis/2023.2/tps/lnx64/lopper-1.1.0/env/bin/activate && python /tools/Xilinx/Vitis/2023.2/data/embeddedsw/scripts/pyesw//repo.py -st  /tools/Xilinx/Vitis/2023.2/data/embeddedsw && deactivate
+14:48:51 INFO  : Successfully created repository data at /tmp/rigel_lopper_rares15418743215168273841
+14:48:51 INFO  : bash, -c, source /tools/Xilinx/Vitis/2023.2/tps/lnx64/lopper-1.1.0/env/bin/activate && python /tools/Xilinx/Vitis/2023.2/data/embeddedsw/scripts/pyesw//get_template_data.py -d /tmp/rigel_lopper_rares8457047115825243960 -r /tmp/rigel_lopper_rares15418743215168273841/.repo.yaml && deactivate
+14:48:51 INFO  : Embedded Template List generated successfully
+14:48:51 INFO  : bash, -c, source /tools/Xilinx/Vitis/2023.2/tps/lnx64/lopper-1.1.0/env/bin/activate && python /tools/Xilinx/Vitis/2023.2/data/embeddedsw/scripts/pyesw//repo.py -st  /tools/Xilinx/Vitis/2023.2/data/embeddedsw && deactivate
+14:48:52 INFO  : Successfully created repository data at /tmp/rigel_lopper_rares2479722795709364661
+14:48:52 INFO  : bash, -c, source /tools/Xilinx/Vitis/2023.2/tps/lnx64/lopper-1.1.0/env/bin/activate && python /tools/Xilinx/Vitis/2023.2/data/embeddedsw/scripts/pyesw//get_template_data.py -d /tmp/rigel_lopper_rares10296868767826002573 -r /tmp/rigel_lopper_rares2479722795709364661/.repo.yaml && deactivate
+14:48:52 INFO  : Embedded Template List generated successfully
+15:07:34 INFO  : updated workspace path: 
+15:07:34 INFO  : updated workspace path: 
+15:07:34 INFO  : bash, -c, source /tools/Xilinx/Vitis/2023.2/tps/lnx64/lopper-1.1.0/env/bin/activate && python /tools/Xilinx/Vitis/2023.2/data/embeddedsw/scripts/pyesw//repo.py -st  /tools/Xilinx/Vitis/2023.2/data/embeddedsw && deactivate
+15:07:35 INFO  : Successfully created repository data at /tmp/rigel_lopper_rares8622042498215692314
+15:07:35 INFO  : bash, -c, source /tools/Xilinx/Vitis/2023.2/tps/lnx64/lopper-1.1.0/env/bin/activate && python /tools/Xilinx/Vitis/2023.2/data/embeddedsw/scripts/pyesw//get_template_data.py -d /tmp/rigel_lopper_rares15532638514069941335 -r /tmp/rigel_lopper_rares8622042498215692314/.repo.yaml && deactivate
+15:07:35 INFO  : Embedded Template List generated successfully
+15:07:57 INFO  : Terminating Vitis C++ Server
+15:07:57 INFO  : Vitis C++ Server terminated
+15:08:51 INFO  : updated workspace path: 
+15:08:51 INFO  : updated workspace path: 
+15:08:51 INFO  : bash, -c, source /tools/Xilinx/Vitis/2023.2/tps/lnx64/lopper-1.1.0/env/bin/activate && python /tools/Xilinx/Vitis/2023.2/data/embeddedsw/scripts/pyesw//repo.py -st  /tools/Xilinx/Vitis/2023.2/data/embeddedsw && deactivate
+15:08:52 INFO  : Successfully created repository data at /tmp/rigel_lopper_rares10302135475555923743
+15:08:52 INFO  : bash, -c, source /tools/Xilinx/Vitis/2023.2/tps/lnx64/lopper-1.1.0/env/bin/activate && python /tools/Xilinx/Vitis/2023.2/data/embeddedsw/scripts/pyesw//get_template_data.py -d /tmp/rigel_lopper_rares1521694446360123177 -r /tmp/rigel_lopper_rares10302135475555923743/.repo.yaml && deactivate
+15:08:52 INFO  : Embedded Template List generated successfully
+15:08:55 INFO  : bash, -c, source /tools/Xilinx/Vitis/2023.2/tps/lnx64/lopper-1.1.0/env/bin/activate && python /tools/Xilinx/Vitis/2023.2/data/embeddedsw/scripts/pyesw//repo.py -st  /tools/Xilinx/Vitis/2023.2/data/embeddedsw && deactivate
+15:08:56 INFO  : Successfully created repository data at /tmp/rigel_lopper_rares10788310841234128569
+15:08:56 INFO  : bash, -c, source /tools/Xilinx/Vitis/2023.2/tps/lnx64/lopper-1.1.0/env/bin/activate && python /tools/Xilinx/Vitis/2023.2/data/embeddedsw/scripts/pyesw//get_template_data.py -d /tmp/rigel_lopper_rares6462783094404490374 -r /tmp/rigel_lopper_rares10788310841234128569/.repo.yaml && deactivate
+15:08:56 INFO  : Terminating Vitis C++ Server
+15:08:56 INFO  : connection terminated
+15:08:56 INFO  : connection terminated
+15:08:56 INFO  : scheduling shutdown timer for 2 seconds ...
+15:08:56 INFO  : Vitis C++ Server terminated
+15:08:56 INFO  : Embedded Template List generated successfully
+15:09:42 INFO  : Terminating Vitis C++ Server
+15:09:42 INFO  : Vitis C++ Server terminated
+17:47:47 INFO  : updated workspace path: 
+17:47:47 INFO  : updated workspace path: 
+17:47:47 INFO  : bash, -c, source /tools/Xilinx/Vitis/2023.2/tps/lnx64/lopper-1.1.0/env/bin/activate && python /tools/Xilinx/Vitis/2023.2/data/embeddedsw/scripts/pyesw//repo.py -st  /tools/Xilinx/Vitis/2023.2/data/embeddedsw && deactivate
+17:47:48 INFO  : Successfully created repository data at /tmp/rigel_lopper_rares15139886605099653926
+17:47:48 INFO  : bash, -c, source /tools/Xilinx/Vitis/2023.2/tps/lnx64/lopper-1.1.0/env/bin/activate && python /tools/Xilinx/Vitis/2023.2/data/embeddedsw/scripts/pyesw//get_template_data.py -d /tmp/rigel_lopper_rares5473364150941774467 -r /tmp/rigel_lopper_rares15139886605099653926/.repo.yaml && deactivate
+17:47:49 INFO  : Embedded Template List generated successfully
+17:47:49 INFO  : bash, -c, source /tools/Xilinx/Vitis/2023.2/tps/lnx64/lopper-1.1.0/env/bin/activate && python /tools/Xilinx/Vitis/2023.2/data/embeddedsw/scripts/pyesw//repo.py -st  /tools/Xilinx/Vitis/2023.2/data/embeddedsw && deactivate
+17:47:49 INFO  : Successfully created repository data at /tmp/rigel_lopper_rares6374762181294665922
+17:47:49 INFO  : bash, -c, source /tools/Xilinx/Vitis/2023.2/tps/lnx64/lopper-1.1.0/env/bin/activate && python /tools/Xilinx/Vitis/2023.2/data/embeddedsw/scripts/pyesw//get_template_data.py -d /tmp/rigel_lopper_rares4465467232584865454 -r /tmp/rigel_lopper_rares6374762181294665922/.repo.yaml && deactivate
+17:47:49 INFO  : Embedded Template List generated successfully
+17:49:02 INFO  : Terminating Vitis C++ Server
+20:11:41 INFO  : updated workspace path: 
+20:11:41 INFO  : updated workspace path: 
+20:11:41 INFO  : bash, -c, source /tools/Xilinx/Vitis/2023.2/tps/lnx64/lopper-1.1.0/env/bin/activate && python /tools/Xilinx/Vitis/2023.2/data/embeddedsw/scripts/pyesw//repo.py -st  /tools/Xilinx/Vitis/2023.2/data/embeddedsw && deactivate
+20:11:43 INFO  : Successfully created repository data at /tmp/rigel_lopper_rares8011279779705309654
+20:11:43 INFO  : bash, -c, source /tools/Xilinx/Vitis/2023.2/tps/lnx64/lopper-1.1.0/env/bin/activate && python /tools/Xilinx/Vitis/2023.2/data/embeddedsw/scripts/pyesw//get_template_data.py -d /tmp/rigel_lopper_rares13435551993432346737 -r /tmp/rigel_lopper_rares8011279779705309654/.repo.yaml && deactivate
+20:11:43 INFO  : Embedded Template List generated successfully
+20:11:43 INFO  : bash, -c, source /tools/Xilinx/Vitis/2023.2/tps/lnx64/lopper-1.1.0/env/bin/activate && python /tools/Xilinx/Vitis/2023.2/data/embeddedsw/scripts/pyesw//repo.py -st  /tools/Xilinx/Vitis/2023.2/data/embeddedsw && deactivate
+20:11:44 INFO  : Successfully created repository data at /tmp/rigel_lopper_rares10366803647899141468
+20:11:44 INFO  : bash, -c, source /tools/Xilinx/Vitis/2023.2/tps/lnx64/lopper-1.1.0/env/bin/activate && python /tools/Xilinx/Vitis/2023.2/data/embeddedsw/scripts/pyesw//get_template_data.py -d /tmp/rigel_lopper_rares4804380089356642624 -r /tmp/rigel_lopper_rares10366803647899141468/.repo.yaml && deactivate
+20:11:44 INFO  : Embedded Template List generated successfully
+20:12:56 INFO  : Terminating Vitis C++ Server
+20:12:56 INFO  : Vitis C++ Server terminated
+22:41:44 INFO  : updated workspace path: 
+22:41:44 INFO  : updated workspace path: 
+22:41:44 INFO  : bash, -c, source /tools/Xilinx/Vitis/2023.2/tps/lnx64/lopper-1.1.0/env/bin/activate && python /tools/Xilinx/Vitis/2023.2/data/embeddedsw/scripts/pyesw//repo.py -st  /tools/Xilinx/Vitis/2023.2/data/embeddedsw && deactivate
+22:41:45 INFO  : Successfully created repository data at /tmp/rigel_lopper_rares17622890751896075403
+22:41:45 INFO  : bash, -c, source /tools/Xilinx/Vitis/2023.2/tps/lnx64/lopper-1.1.0/env/bin/activate && python /tools/Xilinx/Vitis/2023.2/data/embeddedsw/scripts/pyesw//get_template_data.py -d /tmp/rigel_lopper_rares3207311838906926913 -r /tmp/rigel_lopper_rares17622890751896075403/.repo.yaml && deactivate
+22:41:45 INFO  : Embedded Template List generated successfully
+22:41:45 INFO  : bash, -c, source /tools/Xilinx/Vitis/2023.2/tps/lnx64/lopper-1.1.0/env/bin/activate && python /tools/Xilinx/Vitis/2023.2/data/embeddedsw/scripts/pyesw//repo.py -st  /tools/Xilinx/Vitis/2023.2/data/embeddedsw && deactivate
+22:41:46 INFO  : Successfully created repository data at /tmp/rigel_lopper_rares664710527544450758
+22:41:46 INFO  : bash, -c, source /tools/Xilinx/Vitis/2023.2/tps/lnx64/lopper-1.1.0/env/bin/activate && python /tools/Xilinx/Vitis/2023.2/data/embeddedsw/scripts/pyesw//get_template_data.py -d /tmp/rigel_lopper_rares12338318134468568073 -r /tmp/rigel_lopper_rares664710527544450758/.repo.yaml && deactivate
+22:41:46 INFO  : Embedded Template List generated successfully
+22:42:47 INFO  : Terminating Vitis C++ Server

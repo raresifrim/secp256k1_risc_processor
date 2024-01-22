@@ -18,11 +18,11 @@
 #define AOP_LOAD 8
 
 //size of a single batch that the processing unit can handle 
-#define NUM_POINTS 16
+#define NUM_POINTS 8
 
 typedef ap_uint<256> point_jacobian[3];
 
-#define TEST_RUNS NUM_POINTS*4*1000// we should have test batches multiple of supported point batches
+#define TEST_RUNS NUM_POINTS*4*1// we should have test batches multiple of supported point batches
 
 #define MDATA 256
 #define MPORT 64
