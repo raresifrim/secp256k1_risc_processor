@@ -558,13 +558,13 @@ extern "C"
 #pragma HLS INTERFACE axis port = G
 
         // must add 2 extra slots to each stream buffer in order to avoid deadlock
-        hls_thread_local hls::stream_of_blocks<point_jacobian, 2> streamP, streamQ;
-        hls_thread_local hls::stream_of_blocks<point_jacobian, 2> streamR, streamG;
-        hls_thread_local hls::stream<instruction_woffset, 2> instr_stream_fu;
-        hls_thread_local hls::stream<instruction_woffset, 2> instr_stream_mu;
-        hls_thread_local hls::stream<DType, 2> opA_stream, opB_stream, opR_stream;
-        hls_thread_local hls::stream<aop_instr, 2> aop_stream;
-        hls_thread_local hls::stream<IType, 2> pr_stream_mu, pr_stream_su;
+        hls_thread_local hls::stream_of_blocks<point_jacobian> streamP, streamQ;
+        hls_thread_local hls::stream_of_blocks<point_jacobian> streamR, streamG;
+        hls_thread_local hls::stream<instruction_woffset> instr_stream_fu;
+        hls_thread_local hls::stream<instruction_woffset> instr_stream_mu;
+        hls_thread_local hls::stream<DType> opA_stream, opB_stream, opR_stream;
+        hls_thread_local hls::stream<aop_instr> aop_stream;
+        hls_thread_local hls::stream<IType> pr_stream_mu, pr_stream_su;
 
         hls_thread_local hls::task streamin_task(load_streamofblocks,
                                                  P, Q,

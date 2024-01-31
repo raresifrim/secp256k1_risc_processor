@@ -1,22 +1,3 @@
-/*
- * Copyright 2019 Xilinx, Inc.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *     http://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
- */
-/*
- * Modified by Rares Ifrim (2023)
- */
-
 #include "xcl2.hpp"
 #include <ap_int.h>
 #include <iostream>
@@ -30,13 +11,10 @@
 #include <thread>
 #include <unistd.h>
 #include <iomanip>
-//#include <boost/algorithm/hex.hpp>
 
+#include "event_timer.hpp"
 #include "../kernel/secp256k1.hpp"
 #include "xf_security/ecdsa_jocobian.hpp"
-
-// This extension file is required for stream APIs
-#include "CL/cl_ext_xilinx.h"
 
 #include <sys/time.h>
 
@@ -110,12 +88,13 @@ void test(const char *argv)
 	std::vector<ap_uint<256>> r_vector;
 	std::vector<ap_uint<256>> g_vector;
 	
-	std::cout << "Generating " << TEST_RUNS << " test vectors..." << std::endl;
 	init_data(p_vector, q_vector, r_vector, g_vector);
 
-	struct timeval start_time, end_time;
 
+	EventTimer et;
 	cl_int err;
+
+	et.add("OpenCL Initialization");
 
 	std::vector<cl::Device> devices = xcl::get_xil_devices();
 	cl::Device device = devices[0];
@@ -136,6 +115,8 @@ void test(const char *argv)
 	cl::Kernel read_kernel(program, "secp256k1_memread", &err);
 	cl::Kernel write_kernel(program, "secp256k1_memwrite", &err);
 	
+	et.finish();
+	
 	std::cout << "kernel has been created" << std::endl;
 
 	std::cout << "Running kernels with " << TEST_RUNS << " elements" << std::endl;
@@ -143,7 +124,7 @@ void test(const char *argv)
 	// Allocate Buffer in Global Memory
 	// Buffers are allocated using CL_MEM_USE_HOST_PTR for efficient memory and
 	// Device-to-host communication
-
+	 
 	cl::Buffer buffer_R(context,
 						CL_MEM_ALLOC_HOST_PTR, // CL_MEM_WRITE_ONLY,
 						sizeof(ap_uint<256>) * TEST_RUNS * 3, NULL);
@@ -160,6 +141,8 @@ void test(const char *argv)
 						CL_MEM_ALLOC_HOST_PTR, // CL_MEM_READ_ONLY,
 						sizeof(ap_uint<256>) * TEST_RUNS * 3, NULL);
 
+	et.add("Set kernel arguments");
+
 	read_kernel.setArg(0, TEST_RUNS*3);
 	read_kernel.setArg(1, buffer_P);
 	read_kernel.setArg(2, buffer_Q);
@@ -167,36 +150,59 @@ void test(const char *argv)
 	write_kernel.setArg(1, buffer_R);
 	write_kernel.setArg(2, buffer_G);
 	
+	et.add("Map buffers to userspace pointers");
+
 	ap_uint<256>* ptr_p = (ap_uint<256>*)q.enqueueMapBuffer(buffer_P, CL_TRUE, CL_MAP_WRITE, 0, sizeof(ap_uint<256>) * TEST_RUNS * 3, NULL, NULL, &err);
 	ap_uint<256>* ptr_q = (ap_uint<256>*)q.enqueueMapBuffer(buffer_Q, CL_TRUE, CL_MAP_WRITE, 0, sizeof(ap_uint<256>) * TEST_RUNS * 3, NULL, NULL, &err);
 	ap_uint<256>* ptr_r = (ap_uint<256>*)q.enqueueMapBuffer(buffer_R, CL_TRUE, CL_MAP_READ, 0, sizeof(ap_uint<256>) * TEST_RUNS * 3, NULL, NULL);
 	ap_uint<256>* ptr_g = (ap_uint<256>*)q.enqueueMapBuffer(buffer_G, CL_TRUE, CL_MAP_READ, 0, sizeof(ap_uint<256>) * TEST_RUNS * 3, NULL, NULL);
 
+	et.finish();
+
+	et.add("Populating buffer inputs");
+
 	std::copy(p_vector.begin(), p_vector.end(), ptr_p);
 	std::copy(q_vector.begin(), q_vector.end(), ptr_q);
 	
-	std::cout << "kernel start------" << std::endl;
-	std::cout << "Copying data..." << std::endl;
-	gettimeofday(&start_time, 0);
+	et.finish();
+
+	std::cout << "---------------     Kernel start    ---------------" << std::endl;
+	std::cout << "Copying data & launching kernel..." << std::endl;
+	
+	et.add("Memory object migration enqueue");
+
 	q.enqueueMigrateMemObjects({buffer_P, buffer_Q}, 0 /* 0 means from host*/);
 	q.finish();
-
-	std::cout << "Launching Kernel..." << std::endl;
+	
+	et.add("OCL Enqueue task");
+	
 	q.enqueueTask(read_kernel);
 	q.enqueueTask(write_kernel);
 	q.finish();
+	
+	et.add("Read back computation results");
 
-	std::cout << "Getting Results..." << std::endl;
 	q.enqueueMigrateMemObjects({buffer_R, buffer_G}, CL_MIGRATE_MEM_OBJECT_HOST);
 	q.finish();
+	
+	et.finish();
 
-	gettimeofday(&end_time, 0);
-	std::cout << "kernel end------" << std::endl;
-
-	std::cout << "Execution time " << tvdiff(&start_time, &end_time) / 1000.0 << "ms" << std::endl;
-
+	std::cout << "Getting Results..." << std::endl;
+	std::cout << "---------------      Kernel end     ---------------" << std::endl;
+	
+	std::cout << "Verifying Results..." << std::endl;
 	verify(ptr_r, r_vector);
 	verify(ptr_g, g_vector);
+
+	std::cout << "--------------- Key execution times ---------------" << std::endl;
+
+    q.enqueueUnmapMemObject(buffer_P, ptr_p);
+    q.enqueueUnmapMemObject(buffer_Q, ptr_q);
+    q.enqueueUnmapMemObject(buffer_R, ptr_r);
+    q.enqueueUnmapMemObject(buffer_G, ptr_g);
+    q.finish();
+
+    et.print();
 }
 
 int main(int argc, const char *argv[])

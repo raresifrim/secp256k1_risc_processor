@@ -10,6 +10,7 @@
 #include "xf_security/ecdsa_jocobian.hpp"
 #include <iostream>
 #endif
+#include <cmath>
 
 #define AOP_ADDMOD 0
 #define AOP_SUBMOD 1
@@ -18,11 +19,12 @@
 #define AOP_LOAD 8
 
 //size of a single batch that the processing unit can handle 
-#define NUM_POINTS 8
+#define NUM_POINTS 16
 
 typedef ap_uint<256> point_jacobian[3];
 
-#define TEST_RUNS NUM_POINTS*4*1// we should have test batches multiple of supported point batches
+//only for point_add and point_double
+#define TEST_RUNS (unsigned int)std::pow(2,20) // we should have test batches multiple of supported point batches
 
 #define MDATA 256
 #define MPORT 64

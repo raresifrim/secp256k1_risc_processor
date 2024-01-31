@@ -44,7 +44,7 @@ void schedule_streamofblocks(
 
     if (!current_iteration) {
     INITIAL_LOAD:
-        for (ap_uint<8> i = 0; i < NUM_POINTS*3;) {
+        for (ap_uint<8> i = 0; i < NUM_POINTS*2;) {
             #pragma HLS pipeline
             if(!P.full() && !Q.full()){  
                 hls::read_lock<point_jacobian> t(tuple_i);
@@ -63,7 +63,7 @@ void schedule_streamofblocks(
     
     if (current_iteration < 256) {
     POINT_MULTIPLICATION:
-        for (ap_uint<8> i = 0; i < NUM_POINTS*3;) {
+        for (ap_uint<8> i = 0; i < NUM_POINTS*2;) {
             #pragma HLS pipeline
             if(!P.full() && !Q.full() && !R.empty() && !G.empty()){            
                 hls::read_lock<point_jacobian> r(R);
@@ -83,7 +83,7 @@ void schedule_streamofblocks(
 
     if (current_iteration == 256) {
     OUTPUT_RESULT:
-        for (ap_uint<8> i = 0; i < NUM_POINTS*3;) {
+        for (ap_uint<8> i = 0; i < NUM_POINTS*2;) {
             #pragma HLS pipeline
             if(!R.empty() && !G.empty()){        
                 hls::read_lock<point_jacobian> r(R);
@@ -143,9 +143,9 @@ void secp256k1_pointmul(hls::stream<pkt> &tuple_i,
 
     #pragma HLS interface ap_ctrl_none port = return
 
-    hls_thread_local hls::stream_of_blocks<point_jacobian, 2> stream_in, stream_out;
-    hls_thread_local hls::stream_of_blocks<point_jacobian, NUM_POINTS> stream_r, stream_g;
-    hls_thread_local hls::stream_of_blocks<point_jacobian, NUM_POINTS> stream_p, stream_q;
+    hls_thread_local hls::stream_of_blocks<point_jacobian> stream_in, stream_out;
+    hls_thread_local hls::stream_of_blocks<point_jacobian> stream_r, stream_g;
+    hls_thread_local hls::stream_of_blocks<point_jacobian> stream_p, stream_q;
 
     hls_thread_local hls::task load_task(load_streamofblocks, 
                                         tuple_i, stream_in);

@@ -1,22 +1,3 @@
-/*
- * Copyright 2019 Xilinx, Inc.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *     http://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
- */
-/*
- * Modified by Rares Ifrim (2023)
- */
-
 #include "xcl2.hpp"
 #include <ap_int.h>
 #include <iostream>
@@ -30,17 +11,14 @@
 #include <thread>
 #include <unistd.h>
 #include <iomanip>
-//#include <boost/algorithm/hex.hpp>
 
 #include "../kernel/secp256k1.hpp"
 #include "xf_security/ecdsa_jocobian.hpp"
-
-// This extension file is required for stream APIs
-#include "CL/cl_ext_xilinx.h"
+#include "event_timer.hpp"
 
 #include <sys/time.h>
 
-#define MUL_TEST_RUNS NUM_POINTS*3 //we want to always have a perfect number of two batches
+#define MUL_TEST_RUNS NUM_POINTS*300 //we want to always have a perfect number of two batches
 
 inline int tvdiff(struct timeval *tv0, struct timeval *tv1)
 {
@@ -54,9 +32,13 @@ void init_data(std::vector<ap_uint<256>> &p, std::vector<ap_uint<256>> &r) {
 	ap_uint<512> P = ap_uint<512>("0xc7b15d2bdf22b4351ecd30e7eedf120124496a68b2280018ca817d1786f191b4b5b5025f28b9dc46339f0c342dceec5f7f36e3ef77e0336657d5c215975368fe");    
 	ap_uint<256> n = ap_uint<256>("0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141");
 	ap_uint<256> Gx = ap_uint<256>("0x79BE667EF9DCBBAC55A06295CE870B07029BFCDB2DCE28D959F2815B16F81798"); //GX
-    ap_uint<256> Gy = ap_uint<256>("0x483ADA7726A3C4655DA4FBFC0E1108A8FD17B448A68554199C47D08FFB10D4B8"); //GY
+	ap_uint<256> Gy = ap_uint<256>("0x483ADA7726A3C4655DA4FBFC0E1108A8FD17B448A68554199C47D08FFB10D4B8"); //GY
+
+	xf::security::ecdsaSecp256k1<256> ecdsa_engine;
+    ecdsa_engine.init();
 
 	std::ifstream myfile("/home/rares/output-cpu.txt");
+
 	
 	if (myfile.is_open())
 	{ // always check whether the file is open
@@ -79,7 +61,7 @@ void init_data(std::vector<ap_uint<256>> &p, std::vector<ap_uint<256>> &r) {
 
 			ap_uint<256> sInv = xf::security::internal::modularInv<256>(rs.range(255,0), n);
 
-            ap_uint<256> u1 = xf::security::internal::productMod<256>(sInv, z, n);
+        	ap_uint<256> u1 = xf::security::internal::productMod<256>(sInv, z, n);
             ap_uint<256> u2 = xf::security::internal::productMod<256>(sInv, rs.range(511,256), n);
 
             //we push two test cases per run as encountered in ECDSA verification
@@ -95,10 +77,8 @@ void init_data(std::vector<ap_uint<256>> &p, std::vector<ap_uint<256>> &r) {
 			ap_uint<256> X1, Y1, Z1;
             ap_uint<256> X2, Y2, Z2;
 			
-			xf::security::ecdsaSecp256k1<256> ecdsa_engine;
-    		ecdsa_engine.init();
 
-			ecdsa_engine.productJacobian(
+  			ecdsa_engine.productJacobian(
 						 P.range(511,256),
                          P.range(255,0),
                          ap_uint<256>("0x1"),
@@ -114,10 +94,7 @@ void init_data(std::vector<ap_uint<256>> &p, std::vector<ap_uint<256>> &r) {
                          u1,
                          X2,
                          Y2,
-                         Z2);
-
-			//ap_uint<256> x,y;
-			//ecdsa_engine.fromJacobian(X3, Y3, Z3, x, y);
+                         Z2);  
 
 			r.push_back(X1);
 			r.push_back(Y1);
@@ -148,7 +125,7 @@ bool verify(ap_uint<256> *results, std::vector<ap_uint<256>> expected_results)
 		if ((rx != ex) || (ry != ey))
 		{
 			match = false;
-			//break;
+			break;
 		}
 	}
 	std::cout << std::endl
@@ -169,9 +146,10 @@ void test(const char *argv)
 	
 	init_data(p_vector, r_vector);
 
-	struct timeval start_time, end_time;
-
+	EventTimer et;
 	cl_int err;
+
+	et.add("OpenCL Initialization");
 
 	std::vector<cl::Device> devices = xcl::get_xil_devices();
 	cl::Device device = devices[0];
@@ -192,6 +170,8 @@ void test(const char *argv)
 	cl::Kernel read_kernel(program, "secp256k1_mem2stream", &err);
 	cl::Kernel write_kernel(program, "secp256k1_stream2mem", &err);
 	
+	et.finish();
+
 	std::cout << "kernel has been created" << std::endl;
 
 	std::cout << "Running secp256k1 ECC scalar multiplication with " << MUL_TEST_RUNS*2 << " elements" << std::endl;
@@ -209,37 +189,60 @@ void test(const char *argv)
 						CL_MEM_ALLOC_HOST_PTR, // CL_MEM_READ_ONLY,
 						sizeof(ap_uint<256>) * MUL_TEST_RUNS * 6, NULL);
 
+	et.add("Set kernel arguments");
+
 	read_kernel.setArg(0, MUL_TEST_RUNS * 6);
 	read_kernel.setArg(1, buffer_P);
 	write_kernel.setArg(0, MUL_TEST_RUNS * 6);
 	write_kernel.setArg(1, buffer_R);
 	
+	et.add("Map buffers to userspace pointers");
+
 	ap_uint<256>* ptr_p = (ap_uint<256>*)q.enqueueMapBuffer(buffer_P, CL_TRUE, CL_MAP_WRITE, 0, sizeof(ap_uint<256>) * MUL_TEST_RUNS * 6, NULL, NULL, &err);
 	ap_uint<256>* ptr_r = (ap_uint<256>*)q.enqueueMapBuffer(buffer_R, CL_TRUE, CL_MAP_READ, 0, sizeof(ap_uint<256>) * MUL_TEST_RUNS * 6, NULL, NULL);
 
+	et.finish();
+
+	et.add("Populating buffer inputs");
+
 	std::copy(p_vector.begin(), p_vector.end(), ptr_p);
 	
-	std::cout << "kernel start------" << std::endl;
-	std::cout << "Copying data..." << std::endl;
-	gettimeofday(&start_time, 0);
+	et.finish();
+
+	std::cout << " --------------- Kernel start ---------------" << std::endl;
+	std::cout << "Copying data & launching kernel..." << std::endl;
+	
+	et.add("Memory object migration enqueue");
+
 	q.enqueueMigrateMemObjects({buffer_P}, 0 /* 0 means from host*/);
 	q.finish();
 
-	std::cout << "Launching Kernel..." << std::endl;
+	et.add("OCL Enqueue task");
+
 	q.enqueueTask(read_kernel);
 	q.enqueueTask(write_kernel);
 	q.finish();
 
-	std::cout << "Getting Results..." << std::endl;
+	et.add("Read back computation results");
+
 	q.enqueueMigrateMemObjects({buffer_R}, CL_MIGRATE_MEM_OBJECT_HOST);
 	q.finish();
 
-	gettimeofday(&end_time, 0);
-	std::cout << "kernel end------" << std::endl;
+	et.finish();
 
-	std::cout << "Execution time " << tvdiff(&start_time, &end_time) / 1000.0 << "ms" << std::endl;
+	std::cout << "Getting Results..." << std::endl;
+	std::cout << "--------------- Kernel end ---------------" << std::endl;
 
+	std::cout << "Verifying Results..." << std::endl;
 	verify(ptr_r, r_vector);
+
+	std::cout << "--------------- Key execution times ---------------" << std::endl;
+
+    q.enqueueUnmapMemObject(buffer_P, ptr_p);
+    q.enqueueUnmapMemObject(buffer_R, ptr_r);
+    q.finish();
+
+    et.print();
 }
 
 int main(int argc, const char *argv[])
