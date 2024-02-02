@@ -296,7 +296,7 @@ void schedule_unit( // inputs from fetch unit
     // input from execute unit
     hls::stream<IType> &pr_stream)
 {
-#pragma HLS PIPELINE off
+#pragma HLS PIPELINE
 
   // status reg that holds the free state of each memory location
   static ap_uint<MDEP / (MDATA / MPORT)> free_list = 0;
@@ -307,42 +307,34 @@ void schedule_unit( // inputs from fetch unit
   static instruction_woffset instr = {};
 
   IType pr;
-  if (pr_stream.read_nb(pr))
+  bool write = pr_stream.read_nb(pr);
+  if(!operands_blocked) //if we have a blocked instruction don't overwrite it!
+    bool read = instr_stream_i.read_nb(instr);
+
+  ap_uint<MDEP / (MDATA / MPORT)> temp_list = free_list;
+
+  if (write)
   { // write has priority first and should be hadled everytime it has data available
-    free_list[pr] = ap_uint<1>("0x0");
+    temp_list[pr] = ap_uint<1>("0x0");
   }
 
   // when operands are blocked we cannot read any new instruction
   // without processing the current one
-  if (!operands_blocked)
-  {
-    if (instr_stream_i.read_nb(instr))
-    {
-      pa_blocked = free_list[instr.pa];
-      pb_blocked = free_list[instr.pb];
-      operands_blocked = pa_blocked || pb_blocked;
-      if (operands_blocked)
-        return;
-    }
-    else
-      return; // no operands blocked and no instructions -> nothing to do
-  }
-  else
-  {
-    pa_blocked = free_list[instr.pa];
-    pb_blocked = free_list[instr.pb];
-    operands_blocked = pa_blocked || pb_blocked;
-    if (operands_blocked)
-      return;
-  }
+  pa_blocked = temp_list[instr.pa];
+  pb_blocked = temp_list[instr.pb];
+  operands_blocked = pa_blocked || pb_blocked;
+  if (operands_blocked)
+    return;
+    
 
   // if no operands blocked then process current instruction
   // reset free_list when we STORE instruction as this flags a new set of inputs
   if (instr.op == AOP_STORE)
-    free_list = ap_uint<MDEP / (MDATA / MPORT)>("0x0");
+    temp_list = ap_uint<MDEP / (MDATA / MPORT)>("0x0");
   else if (instr.op != AOP_LOAD) // mark that current destination register will be blocked until it's complete
-    free_list[instr.pr] = ap_uint<1>("0x1");
+    temp_list[instr.pr] = ap_uint<1>("0x1");
 
+  free_list = temp_list; //update global free_list for next run
   instr_stream_o.write(instr);
 }
 

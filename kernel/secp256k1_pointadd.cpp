@@ -295,25 +295,29 @@ void schedule_unit( // inputs from fetch unit
     // input from execute unit
     hls::stream<IType> &pr_stream)
 {
-#pragma HLS PIPELINE off
+#if NUM_POINTS == 8
+    #pragma HLS PIPELINE OFF
+#else
+    #pragma HLS PIPELINE
+#endif
 
-    // status reg that holds the free state of each memory location
-    static ap_uint<MDEP / (MDATA / MPORT)> free_list = 0;
+  // status reg that holds the free state of each memory location
+  static ap_uint<MDEP / (MDATA / MPORT)> free_list = 0;
 
-    static ap_uint<1> operands_blocked = 0;
-    static ap_uint<1> pa_blocked = 0;
-    static ap_uint<1> pb_blocked = 0;
-    static instruction_woffset instr = {};
+  static ap_uint<1> operands_blocked = 0;
+  static ap_uint<1> pa_blocked = 0;
+  static ap_uint<1> pb_blocked = 0;
+  static instruction_woffset instr = {};
 
+#if NUM_POINTS == 8
+    //for 8 points/batch we need to wait for all available results
+    //otherwise we get wrong result because of bad sync in pipeline
+    //also pipelining for 8 points per batch gives wrong behaviour while for any bigger sizes works without any problems           
     IType pr;
     if (pr_stream.read_nb(pr))
     { // write has priority first and should be hadled everytime it has data available
         free_list[pr] = ap_uint<1>("0x0");
-        #if NUM_POINTS == 8
-            //for 8 points/batch we need to wait for all available results
-            //otherwise we get wrong result because of bad sync in pipeline 
-            return;
-        #endif
+        return;
     }
 
     // when operands are blocked we cannot read any new instruction
@@ -348,6 +352,38 @@ void schedule_unit( // inputs from fetch unit
         free_list[instr.pr] = ap_uint<1>("0x1");
 
     instr_stream_o.write(instr);
+
+#else
+  //pipeline behaviour can be leveraged when NUM_POINTS >= 16
+  IType pr;
+  bool write = pr_stream.read_nb(pr);
+  if(!operands_blocked) //if we have a blocked instruction don't overwrite it!
+    bool read = instr_stream_i.read_nb(instr);
+
+  ap_uint<MDEP / (MDATA / MPORT)> temp_list = free_list;
+  
+  if (write) // write has priority first and should be hadled everytime it has data available
+    temp_list[pr] = ap_uint<1>("0x0");
+
+   // when operands are blocked we cannot read any new instruction
+  // without processing the current one
+  pa_blocked = temp_list[instr.pa];
+  pb_blocked = temp_list[instr.pb];
+  operands_blocked = pa_blocked || pb_blocked;
+  if (operands_blocked)
+    return;
+    
+
+  // if no operands blocked then process current instruction
+  // reset free_list when we STORE instruction as this flags a new set of inputs
+  if (instr.op == AOP_STORE)
+    temp_list = ap_uint<MDEP / (MDATA / MPORT)>("0x0");
+  else if (instr.op != AOP_LOAD) // mark that current destination register will be blocked until it's complete
+    temp_list[instr.pr] = ap_uint<1>("0x1");
+
+  free_list = temp_list; //update global free_list for next run
+  instr_stream_o.write(instr);   
+#endif
 }
 
 void memory_unit( // inputs from schedule unit
@@ -387,6 +423,7 @@ void memory_unit( // inputs from schedule unit
             //otherwise we get wrong result because of bad sync in pipeline 
             return;
         #endif
+
     }
 
     instruction_woffset instr;
