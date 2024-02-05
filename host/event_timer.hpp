@@ -57,6 +57,7 @@ public:
     void clear(void);
 
     void print(int id = -1);
+    void print_average(int mean);
 };
 
 #endif // EVENT_TIMER_HPP__

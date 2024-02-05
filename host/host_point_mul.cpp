@@ -18,8 +18,6 @@
 
 #include <sys/time.h>
 
-#define MUL_TEST_RUNS NUM_POINTS*300 //we want to always have a perfect number of two batches
-
 inline int tvdiff(struct timeval *tv0, struct timeval *tv1)
 {
 	return (tv1->tv_sec - tv0->tv_sec) * 1000000 + (tv1->tv_usec - tv0->tv_usec);
@@ -209,40 +207,47 @@ void test(const char *argv)
 	
 	et.finish();
 
-	std::cout << " --------------- Kernel start ---------------" << std::endl;
-	std::cout << "Copying data & launching kernel..." << std::endl;
+	//execute kernel AVERAGE times and get mean times
+	for(int i=0; i<AVERAGE; i++){
+
+		std::cout << std::endl << "--------------- Kernel start ---------------" << std::endl;
+		std::cout << "Copying data & launching kernel..." << std::endl;
 	
-	et.add("Memory object migration enqueue");
+		et.add("OCL 1. Host -> FPGA Memory enqueue");
 
-	q.enqueueMigrateMemObjects({buffer_P}, 0 /* 0 means from host*/);
-	q.finish();
+		q.enqueueMigrateMemObjects({buffer_P}, 0 /* 0 means from host*/);
+		q.finish();
 
-	et.add("OCL Enqueue task");
+		et.add("OCL 2. FPGA Kernels Enqueue task");
 
-	q.enqueueTask(read_kernel);
-	q.enqueueTask(write_kernel);
-	q.finish();
+		q.enqueueTask(read_kernel);
+		q.enqueueTask(write_kernel);
+		q.finish();
 
-	et.add("Read back computation results");
+		et.add("OCL 3. FPGA -> Host Memory enqueue");
 
-	q.enqueueMigrateMemObjects({buffer_R}, CL_MIGRATE_MEM_OBJECT_HOST);
-	q.finish();
+		q.enqueueMigrateMemObjects({buffer_R}, CL_MIGRATE_MEM_OBJECT_HOST);
+		q.finish();
 
-	et.finish();
+		et.finish();
 
-	std::cout << "Getting Results..." << std::endl;
-	std::cout << "--------------- Kernel end ---------------" << std::endl;
+		std::cout << "Getting Results..." << std::endl;
+		std::cout << "--------------- Kernel end ---------------" << std::endl;
 
-	std::cout << "Verifying Results..." << std::endl;
-	verify(ptr_r, r_vector);
+		#if VERIFY
+		std::cout << "Verifying Results..." << std::endl;
+		verify(ptr_r, r_vector);
+		#endif
 
-	std::cout << "--------------- Key execution times ---------------" << std::endl;
-
-    q.enqueueUnmapMemObject(buffer_P, ptr_p);
+		std::cout << std::endl << "-------------- Key execution times ---------------" << std::endl;
+		et.print();
+	}
+	std::cout << std::endl << "----------- Average Key execution times ----------" << std::endl;
+    et.print_average(AVERAGE);
+	
+	q.enqueueUnmapMemObject(buffer_P, ptr_p);
     q.enqueueUnmapMemObject(buffer_R, ptr_r);
     q.finish();
-
-    et.print();
 }
 
 int main(int argc, const char *argv[])

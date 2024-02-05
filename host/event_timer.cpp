@@ -32,6 +32,7 @@ EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 #include <iomanip>
 #include <iostream>
+#include <algorithm>
 
 EventTimer::EventTimer()
 {
@@ -102,4 +103,36 @@ void EventTimer::print(int id)
         }
     }
     std::cout.flags(flags);
+}
+
+void EventTimer::print_average(int mean)
+{
+    std::ios_base::fmtflags flags(std::cout.flags());
+    int printable_events = unfinished ? event_count - 1 : event_count;
+    
+    std::vector<std::string> unique_events = event_names;
+    std::vector<float> mean_average;
+   
+    sort( unique_events.begin(), unique_events.end() );
+    unique_events.erase( unique( unique_events.begin(), unique_events.end() ), unique_events.end() );
+
+    for(int i = 0; i < unique_events.size(); i++) {
+        float mean_difference = 0;
+        for(int j = 0; j < printable_events; j++){
+            if(unique_events[i] == event_names[j]){
+               mean_difference += ms_difference(start_times[j], end_times[j]);
+            }
+        }
+        mean_difference /= mean;
+        mean_average.push_back(mean_difference);
+    }
+    
+    for (int i = 0; i < unique_events.size(); i++) {
+        std::cout << std::left << std::setw(max_string_length) << unique_events[i] << " : ";
+        std::cout << std::right << std::setw(8) << std::fixed << std::setprecision(4)
+                  << mean_average[i] << " ms"
+                  << std::endl;
+    }
+    std::cout.flags(flags);
+    this->clear();
 }

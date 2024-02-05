@@ -41,214 +41,6 @@ void output_streamofblocks(hls::stream_of_blocks<point_jacobian> &tuple_iP,
     }
 }
 
-void sub(ap_uint<256> A, ap_uint<256> B, ap_uint<256> &result)
-{
-#pragma HLS INLINE
-    ap_uint<257> sum = A - B;
-    result = sum >= opM ? ap_uint<257>(sum + opM).range(255, 0) : sum.range(255, 0);
-#pragma HLS bind_op variable = sum op = add impl = fabric
-#pragma HLS bind_op variable = sum op = sub impl = fabric
-};
-
-void add(ap_uint<256> A, ap_uint<256> B, ap_uint<256> &result)
-{
-#pragma HLS INLINE
-    ap_uint<257> sum = A + B;
-    result = sum >= opM ? ap_uint<257>(sum - opM).range(255, 0) : sum.range(255, 0);
-#pragma HLS bind_op variable = sum op = add impl = fabric
-#pragma HLS bind_op variable = sum op = sub impl = fabric
-}
-
-template <int INPUT_SIZE, int OUTPUT_SIZE>
-void karatsuba32(ap_uint<INPUT_SIZE> X, ap_uint<INPUT_SIZE> Y,
-                 ap_uint<OUTPUT_SIZE> &R)
-{
-#pragma HLS INLINE
-
-    ap_uint<INPUT_SIZE / 2> X_hi = X.range(INPUT_SIZE - 1, INPUT_SIZE / 2);
-    ap_uint<INPUT_SIZE / 2> X_lo = X.range((INPUT_SIZE / 2) - 1, 0);
-    ap_uint<INPUT_SIZE / 2> Y_hi = Y.range(INPUT_SIZE - 1, INPUT_SIZE / 2);
-    ap_uint<INPUT_SIZE / 2> Y_lo = Y.range((INPUT_SIZE / 2) - 1, 0);
-
-    ap_uint<(INPUT_SIZE / 2) + 1> r = X_hi + X_lo;
-    ap_uint<(INPUT_SIZE / 2) + 1> s = Y_hi + Y_lo;
-#pragma HLS bind_op variable = r op = add impl = fabric
-#pragma HLS bind_op variable = s op = add impl = fabric
-
-    // second stage
-    // we rely on DSPs to calculate these 16/17 bits multiplications
-    ap_uint<INPUT_SIZE> p = X_hi * Y_hi; // first multiplier
-    ap_uint<INPUT_SIZE> q = X_lo * Y_lo; // second multiplier
-    ap_uint<INPUT_SIZE + 2> t = r * s;
-#pragma HLS bind_op variable = p op = mul impl = dsp
-#pragma HLS bind_op variable = q op = mul impl = dsp
-#pragma HLS bind_op variable = t op = mul impl = dsp
-
-    ap_uint<OUTPUT_SIZE> pq = (p, q);
-
-    // fourth stage
-    ap_uint<INPUT_SIZE + 1> sumpq = p + q;
-    ap_uint<INPUT_SIZE + 2> u = t - sumpq;
-#pragma HLS bind_op variable = sumpq op = add impl = fabric
-#pragma HLS bind_op variable = u op = sub impl = fabric
-
-    // last stage
-    ap_uint<OUTPUT_SIZE> mul = pq + (ap_uint<OUTPUT_SIZE>(u) << (INPUT_SIZE / 2));
-#pragma HLS bind_op variable = mul op = add impl = fabric
-
-    R = mul;
-}
-
-template <int INPUT_SIZE, int OUTPUT_SIZE>
-void karatsuba64(ap_uint<INPUT_SIZE> X, ap_uint<INPUT_SIZE> Y,
-                 ap_uint<OUTPUT_SIZE> &R)
-{
-
-#pragma HLS INLINE
-
-    ap_uint<INPUT_SIZE / 2> X_hi = X.range(INPUT_SIZE - 1, INPUT_SIZE / 2);
-    ap_uint<INPUT_SIZE / 2> X_lo = X.range((INPUT_SIZE / 2) - 1, 0);
-    ap_uint<INPUT_SIZE / 2> Y_hi = Y.range(INPUT_SIZE - 1, INPUT_SIZE / 2);
-    ap_uint<INPUT_SIZE / 2> Y_lo = Y.range((INPUT_SIZE / 2) - 1, 0);
-
-    ap_uint<34> r = (ap_uint<1>(0), ap_uint<33>(X_hi + X_lo));
-    ap_uint<34> s = (ap_uint<1>(0), ap_uint<33>(Y_hi + Y_lo));
-#pragma HLS bind_op variable = r op = add impl = fabric
-#pragma HLS bind_op variable = s op = add impl = fabric
-
-    // second stage
-    ap_uint<INPUT_SIZE> p;
-    karatsuba32<INPUT_SIZE / 2, INPUT_SIZE>(X_hi, Y_hi, p); // first multiplier
-
-    ap_uint<INPUT_SIZE> q;
-    karatsuba32<INPUT_SIZE / 2, INPUT_SIZE>(X_lo, Y_lo, q); // second multiplier
-
-    ap_uint<68> t;
-    karatsuba32<34, 68>(r, s, t); // this one gets 34 bit inputs
-
-    ap_uint<OUTPUT_SIZE> pq = (p, q);
-
-    // fourth stage
-    ap_uint<65> sumpq = p + q;
-    ap_uint<66> u = ap_uint<66>(t) - sumpq;
-#pragma HLS bind_op variable = sumpq op = add impl = fabric
-#pragma HLS bind_op variable = u op = sub impl = fabric
-
-    // last stage
-    ap_uint<OUTPUT_SIZE> mul = pq + (ap_uint<OUTPUT_SIZE>(u) << (INPUT_SIZE / 2));
-#pragma HLS bind_op variable = mul op = add impl = fabric
-
-    R = mul;
-}
-
-// we implement the 128x128 multiplication as a combination of comba+karatsuba
-// multiplication
-template <int INPUT_SIZE, int OUTPUT_SIZE>
-void karatsuba(ap_uint<INPUT_SIZE> X, ap_uint<INPUT_SIZE> Y,
-               ap_uint<OUTPUT_SIZE> &R)
-{
-#pragma HLS INLINE
-    ap_uint<INPUT_SIZE / 2> X_hi = X.range(INPUT_SIZE - 1, INPUT_SIZE / 2);
-    ap_uint<INPUT_SIZE / 2> X_lo = X.range(INPUT_SIZE / 2 - 1, 0);
-    ap_uint<INPUT_SIZE / 2> Y_hi = Y.range(INPUT_SIZE - 1, INPUT_SIZE / 2);
-    ap_uint<INPUT_SIZE / 2> Y_lo = Y.range(INPUT_SIZE / 2 - 1, 0);
-
-    ap_uint<INPUT_SIZE> p;
-    karatsuba64<INPUT_SIZE / 2, INPUT_SIZE>(X_lo, Y_lo, p);
-    ap_uint<INPUT_SIZE> q;
-    karatsuba64<INPUT_SIZE / 2, INPUT_SIZE>(X_hi, Y_lo, q);
-
-    ap_uint<INPUT_SIZE> r;
-    karatsuba64<INPUT_SIZE / 2, INPUT_SIZE>(X_lo, Y_hi, r);
-
-    ap_uint<INPUT_SIZE> s;
-    karatsuba64<INPUT_SIZE / 2, INPUT_SIZE>(X_hi, Y_hi, s);
-
-    ap_uint<OUTPUT_SIZE> mid = r + q;
-#pragma HLS bind_op variable = mid op = add impl = fabric
-
-    ap_uint<OUTPUT_SIZE> mid2 = (ap_uint<OUTPUT_SIZE>(mid) << INPUT_SIZE / 2) + p;
-#pragma HLS bind_op variable = mid2 op = add impl = fabric
-
-    ap_uint<OUTPUT_SIZE> mul = (ap_uint<OUTPUT_SIZE>(s) << INPUT_SIZE) + mid2;
-#pragma HLS bind_op variable = mul op = add impl = fabric
-
-    R = mul;
-}
-
-void mul(ap_uint<256> A, ap_uint<256> B, ap_uint<256> &result)
-{
-#pragma HLS INLINE
-
-    ap_uint<128> aH = A.range(255, 128);
-    ap_uint<128> aL = A.range(127, 0);
-    ap_uint<128> bH = B.range(255, 128);
-    ap_uint<128> bL = B.range(127, 0);
-
-    ap_uint<256> aLbH;
-    karatsuba<128, 256>(aL, bH, aLbH);
-
-    ap_uint<256> aHbL;
-    karatsuba<128, 256>(aH, bL, aHbL);
-
-    ap_uint<256> aHbH;
-    karatsuba<128, 256>(aH, bH, aHbH);
-
-    ap_uint<256> aLbL;
-    karatsuba<128, 256>(aL, bL, aLbL);
-
-    ap_uint<512> mid = aLbH + aHbL;
-#pragma HLS bind_op variable = mid op = add impl = fabric
-
-    ap_uint<512> mid2 = (mid << 128) + aLbL;
-#pragma HLS bind_op variable = mid2 op = add impl = fabric
-
-    ap_uint<512> mul = (ap_uint<512>(aHbH) << 256) + mid2;
-#pragma HLS bind_op variable = mul op = add impl = fabric
-
-    ap_uint<256> c0 = mul.range(255, 0);
-    ap_uint<256> c1 = mul.range(511, 256);
-    ap_uint<256> w1 = 0;
-    ap_uint<256> w2 = 0;
-    ap_uint<256> w3 = 0;
-    ap_uint<256> w4 = 0;
-    ap_uint<256> w5 = 0;
-    ap_uint<256> w6 = 0;
-
-    w1.range(255, 32) = c1.range(223, 0);
-    w2.range(255, 9) = c1.range(246, 0);
-    w3.range(255, 8) = c1.range(247, 0);
-    w4.range(255, 7) = c1.range(248, 0);
-    w5.range(255, 6) = c1.range(249, 0);
-    w6.range(255, 4) = c1.range(251, 0);
-
-    ap_uint<256> s1 = c1.range(255, 252) + c1.range(255, 250) +
-                      c1.range(255, 249) + c1.range(255, 248) +
-                      c1.range(255, 247) + c1.range(255, 224);
-#pragma HLS bind_op variable = s1 op = add impl = fabric
-    ap_uint<256> k11 = (s1 << 2) + (s1 << 1) + s1;
-#pragma HLS bind_op variable = k11 op = add impl = fabric
-    ap_uint<256> k = (s1 << 32) + (k11 << 7) + (s1 << 6) + (s1 << 4) + s1;
-#pragma HLS bind_op variable = k op = add impl = fabric
-
-    add(k, c0, result);
-    add(result, w1, result);
-    add(result, w2, result);
-    add(result, w3, result);
-    add(result, w4, result);
-    add(result, w5, result);
-    add(result, w6, result);
-    add(result, c1, result);
-
-    if (result >= opM)
-        result -= opM;
-#pragma HLS bind_op variable = result op = sub impl = fabric
-}
-/**
- * @brief: aop--all operations
- * type: 0000-addMod; 0001-subMod; 0010-prodMod
- *       0100-store;  1000-load;
- */
 void execute_unit(hls::stream<aop_instr> &aop_stream,
                   hls::stream<DType> &opA_stream,
                   hls::stream<DType> &opB_stream,
@@ -259,6 +51,7 @@ void execute_unit(hls::stream<aop_instr> &aop_stream,
 #pragma HLS PIPELINE style = frp
 #pragma HLS expression_balance
 
+    MALU malu_unit;
     aop_instr aop_current;
 
     if (!aop_stream.read_nb(aop_current))
@@ -271,14 +64,8 @@ void execute_unit(hls::stream<aop_instr> &aop_stream,
     IType pr = aop_current.pr;
     DType opR;
 
-    if (type == AOP_ADDMOD)
-        add(opA, opB, opR);
-
-    else if (type == AOP_SUBMOD)
-        sub(opA, opB, opR);
-
-    else if (type == AOP_PRODMOD)
-        mul(opA, opB, opR);
+    //execute operation
+    malu_unit.execute(type, opA, opB, opR);
 
     // first update data memory
     pr_stream_mem.write(pr);
