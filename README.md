@@ -1,4 +1,4 @@
-# secp256k1_ecc_pointmul
+# secp256k1 RISC Processor
 
 ## About
 
