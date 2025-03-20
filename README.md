@@ -8,7 +8,7 @@ The kernels are implemented for the secp256k1 curve. The `bin/` folder contains 
 
 Our best BPAP-Point Adder design, clocked at 385 MHz, reached an average of 3,444,480 point additions per second. Our best Point Multiplication confguration, clocked at 320MHz, reached an average throughput of 9108 point multiplications per second.
 
-This work was supported in part by AMD under the Heterogeneous Accelerated Compute Clusters (HACC) program (formerly known as the XACC program - Xilinx Adaptive Compute Cluster program). We would like to thank them for providing us access to the Alveo U250 platform.
+This work was supported in part by AMD under the Heterogeneous Accelerated Compute Clusters (HACC) program (formerly known as the XACC program - Xilinx Adaptive Compute Cluster program). We would like to thank them for providing us access to the Alveo U55C platform.
 
 ## Publications
 
